@@ -36,7 +36,8 @@ const decodificar = (texto) =>
 function lerAbas(caminho) {
   const zip = lerZip(caminho);
   const texto = (nome) => zip[nome].toString('utf8');
-  const compartilhadas = [...texto('xl/sharedStrings.xml').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
+  // Exportacoes como a do Painel do Orcamento (SIOP) nao tem sharedStrings: o texto vem na propria celula.
+  const compartilhadas = [...(zip['xl/sharedStrings.xml'] ? texto('xl/sharedStrings.xml') : '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
     decodificar(
       [...m[1].replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join('')
     )
@@ -57,6 +58,11 @@ function lerAbas(caminho) {
       for (const celula of (linha[2] || '').matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
         const coluna = celula[1].match(/r="([A-Z]+)/)[1];
         const tipo = (celula[1].match(/t="(\w+)"/) || [])[1];
+        if (tipo === 'inlineStr') {
+          const partes = [...(celula[2] || '').matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]);
+          if (partes.length) valores[coluna] = decodificar(partes.join(''));
+          continue;
+        }
         const bruto = ((celula[2] || '').match(/<v>([\s\S]*?)<\/v>/) || [])[1];
         if (bruto === undefined) continue;
         valores[coluna] = tipo === 's' ? compartilhadas[+bruto] : tipo ? decodificar(bruto) : +bruto;

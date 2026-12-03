@@ -103,7 +103,11 @@ public class EmpenhoController {
                     new ArrayList<>(l.auxilios),
                     valorEmpenho,
                     l.pago,
-                    valorEmpenho == null ? null : valorEmpenho.subtract(l.pago)));
+                    valorEmpenho == null ? null : valorEmpenho.subtract(l.pago),
+                    e == null ? null : e.getDestinacao(),
+                    e == null ? null : e.getProcessoSei(),
+                    e == null ? null : e.getSaldoPlanilha(),
+                    e == null ? null : e.getDataSaldoPlanilha()));
         }
         resultado.sort(Comparator
                 .comparing(EmpenhoResumo::ano, Comparator.nullsLast(Comparator.reverseOrder()))
@@ -130,6 +134,17 @@ public class EmpenhoController {
         empenho.setAno(dados.getAno());
         empenho.setNumeroContrato(dados.getNumeroContrato());
         empenho.setValor(dados.getValor());
+        // A tela so edita o valor: os dados da planilha so mudam quando vierem preenchidos.
+        if (dados.getDestinacao() != null) {
+            empenho.setDestinacao(dados.getDestinacao());
+        }
+        if (dados.getProcessoSei() != null) {
+            empenho.setProcessoSei(dados.getProcessoSei());
+        }
+        if (dados.getSaldoPlanilha() != null) {
+            empenho.setSaldoPlanilha(dados.getSaldoPlanilha());
+            empenho.setDataSaldoPlanilha(dados.getDataSaldoPlanilha());
+        }
         return empenhoRepository.save(empenho);
     }
 

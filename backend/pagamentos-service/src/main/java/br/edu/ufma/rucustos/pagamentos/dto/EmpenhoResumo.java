@@ -1,6 +1,7 @@
 package br.edu.ufma.rucustos.pagamentos.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -16,6 +17,10 @@ public record EmpenhoResumo(
         List<String> auxilios,
         BigDecimal valorEmpenho,
         BigDecimal valorPago,
-        BigDecimal saldo
+        BigDecimal saldo,
+        String destinacao,
+        String processoSei,
+        BigDecimal saldoPlanilha,
+        LocalDate dataSaldoPlanilha
 ) {
 }

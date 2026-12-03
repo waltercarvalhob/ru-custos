@@ -87,6 +87,9 @@ import { Empenho, EmpenhoResumo, OrcamentoService, SetorOrcamento } from './orca
             <th class="numero">Valor do empenho</th>
             <th class="numero">Valor pago</th>
             <th class="numero">Saldo do empenho</th>
+            @if (temPlanilha()) {
+              <th class="numero">Saldo na planilha{{ dataPlanilha() ? ' (' + dataPlanilha() + ')' : '' }}</th>
+            }
             @if (auth.ehAdmin()) {
               <th></th>
             }
@@ -96,7 +99,12 @@ import { Empenho, EmpenhoResumo, OrcamentoService, SetorOrcamento } from './orca
           @for (e of filtrados(); track e.numero) {
             <tr>
               <td>{{ e.ano }}</td>
-              <td>{{ ehRu ? e.numeroContrato : auxiliosDe(e) }}</td>
+              <td [attr.title]="e.destinacao ?? null">
+                {{ ehRu ? e.numeroContrato : auxiliosDe(e) || resumoDestinacao(e) }}
+                @if (!ehRu && e.processoSei) {
+                  <span class="processo">Processo {{ e.processoSei }}</span>
+                }
+              </td>
               <td class="sem-quebra">{{ e.numero }}</td>
               <td class="numero">
                 @if (auth.ehAdmin()) {
@@ -125,6 +133,15 @@ import { Empenho, EmpenhoResumo, OrcamentoService, SetorOrcamento } from './orca
                   <span class="vazio">—</span>
                 }
               </td>
+              @if (temPlanilha()) {
+                <td class="numero">
+                  @if (e.saldoPlanilha !== null) {
+                    {{ e.saldoPlanilha | currency: 'BRL' }}
+                  } @else {
+                    <span class="vazio">—</span>
+                  }
+                </td>
+              }
               @if (auth.ehAdmin()) {
                 <td class="sem-quebra">
                   @if (e.id !== null) {
@@ -136,7 +153,7 @@ import { Empenho, EmpenhoResumo, OrcamentoService, SetorOrcamento } from './orca
           }
           @empty {
             <tr>
-              <td [attr.colspan]="auth.ehAdmin() ? 7 : 6">Nenhum empenho encontrado.</td>
+              <td [attr.colspan]="6 + (auth.ehAdmin() ? 1 : 0) + (temPlanilha() ? 1 : 0)">Nenhum empenho encontrado.</td>
             </tr>
           }
         </tbody>
@@ -147,6 +164,9 @@ import { Empenho, EmpenhoResumo, OrcamentoService, SetorOrcamento } from './orca
               <td class="numero total">{{ totais().empenho | currency: 'BRL' }}</td>
               <td class="numero total">{{ totais().pago | currency: 'BRL' }}</td>
               <td class="numero total">{{ totais().saldo | currency: 'BRL' }}</td>
+              @if (temPlanilha()) {
+                <td class="numero total">{{ totais().planilha | currency: 'BRL' }}</td>
+              }
               @if (auth.ehAdmin()) {
                 <td></td>
               }
@@ -157,6 +177,10 @@ import { Empenho, EmpenhoResumo, OrcamentoService, SetorOrcamento } from './orca
       <p class="ajuda">
         O saldo é o valor do empenho menos o valor pago. Os totais de empenho e saldo consideram só os empenhos com
         valor informado.
+        @if (temPlanilha()) {
+          "Saldo na planilha" é o saldo informado na planilha de controle de empenhos na data indicada, para
+          conferência.
+        }
       </p>
     </section>
   `,
@@ -221,6 +245,12 @@ import { Empenho, EmpenhoResumo, OrcamentoService, SetorOrcamento } from './orca
         margin: 1rem 0;
       }
 
+      .processo {
+        display: block;
+        font-size: 0.75rem;
+        color: #7a6d6a;
+      }
+
       .btn-acao {
         background: transparent;
         border: none;
@@ -254,7 +284,7 @@ export class OrcamentoComponent implements OnInit {
     return this.empenhos().filter(
       (e) =>
         (ano === null || e.ano === ano) &&
-        (!termo || semAcento([e.numero, e.numeroContrato ?? '', this.auxiliosDe(e)].join(' ')).includes(termo))
+        (!termo || semAcento([e.numero, e.numeroContrato ?? '', this.auxiliosDe(e), e.destinacao ?? ''].join(' ')).includes(termo))
     );
   });
 
@@ -263,14 +293,28 @@ export class OrcamentoComponent implements OnInit {
     let empenho = 0;
     let pago = 0;
     let saldo = 0;
+    let planilha = 0;
     for (const e of this.filtrados()) {
+      planilha += Math.round((e.saldoPlanilha ?? 0) * 100);
       pago += Math.round(e.valorPago * 100);
       if (e.valorEmpenho !== null) {
         empenho += Math.round(e.valorEmpenho * 100);
         saldo += Math.round((e.saldo ?? 0) * 100);
       }
     }
-    return { empenho: empenho / 100, pago: pago / 100, saldo: saldo / 100 };
+    return { empenho: empenho / 100, pago: pago / 100, saldo: saldo / 100, planilha: planilha / 100 };
+  });
+
+  temPlanilha = computed(() => this.empenhos().some((e) => e.saldoPlanilha !== null));
+
+  // Data do saldo da planilha (a mais recente), como dd/mm/aaaa.
+  dataPlanilha = computed(() => {
+    const datas = this.empenhos()
+      .map((e) => e.dataSaldoPlanilha)
+      .filter((d): d is string => !!d)
+      .sort();
+    const d = datas[datas.length - 1];
+    return d ? d.split('-').reverse().join('/') : '';
   });
 
   ngOnInit(): void {
@@ -279,6 +323,14 @@ export class OrcamentoComponent implements OnInit {
 
   auxiliosDe(e: EmpenhoResumo): string {
     return [...new Set(e.auxilios.map(categoriaDoAuxilio))].sort().join(', ');
+  }
+
+  resumoDestinacao(e: EmpenhoResumo): string {
+    const texto = (e.destinacao ?? '')
+      .replace(/empenho para atendimento de demandas do pnaes relativas? ao/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return texto.length > 90 ? texto.slice(0, 87) + '...' : texto;
   }
 
   criar(): void {

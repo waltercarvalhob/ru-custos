@@ -17,6 +17,11 @@ export interface EmpenhoResumo {
   valorEmpenho: number | null;
   valorPago: number;
   saldo: number | null;
+  /** Da planilha de controle de empenhos, quando importada. */
+  destinacao: string | null;
+  processoSei: string | null;
+  saldoPlanilha: number | null;
+  dataSaldoPlanilha: string | null;
 }
 
 export interface Empenho {
@@ -26,6 +31,10 @@ export interface Empenho {
   ano?: number | null;
   numeroContrato?: string | null;
   valor?: number | null;
+  destinacao?: string | null;
+  processoSei?: string | null;
+  saldoPlanilha?: number | null;
+  dataSaldoPlanilha?: string | null;
 }
 
 const BASE = `${environment.pagamentosBaseUrl}/empenhos`;
